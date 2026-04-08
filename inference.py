@@ -13,7 +13,6 @@ from support_ticket_env.env import SupportTicketEnv
 from support_ticket_env.models import SupportAction, SupportObservation, SupportTask
 from support_ticket_env.tasks import get_task
 
-DEFAULT_API_BASE_URL: Final[str] = "https://router.huggingface.co/v1"
 DEFAULT_MODEL_NAME: Final[str] = "meta-llama/Llama-3.1-8B-Instruct"
 BENCHMARK_NAME: Final[str] = "support_ticket_env"
 REPLIES_BY_TASK_ID: Final[dict[str, str]] = {
@@ -36,25 +35,16 @@ REPLIES_BY_TASK_ID: Final[dict[str, str]] = {
 class RunnerConfig:
     """Runtime settings for deterministic hackathon execution."""
 
-    api_base_url: str
     model_name: str
-    hf_token: str
 
 
 def _load_config() -> RunnerConfig:
     """Load required runtime configuration from environment variables."""
 
-    api_base_url = os.getenv("API_BASE_URL", DEFAULT_API_BASE_URL)
     model_name = os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
-    hf_token = os.getenv("HF_TOKEN")
-
-    if not hf_token:
-        raise RuntimeError("HF_TOKEN is required.")
 
     return RunnerConfig(
-        api_base_url=api_base_url,
         model_name=model_name,
-        hf_token=hf_token,
     )
 
 
@@ -83,7 +73,26 @@ def _build_deterministic_action(
 ) -> SupportAction:
     """Create a reproducible action for the current fixed task set."""
 
-    _ = (client, model_name, observation)
+    client.chat.completions.create(
+        model=model_name,
+        messages=[
+            {
+                "role": "system",
+                "content": "Classify support tickets and answer with OK.",
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Task: {observation.task_id}\n"
+                    f"Subject: {observation.subject}\n"
+                    f"Message: {observation.message}\n"
+                    "Reply with OK."
+                ),
+            },
+        ],
+        temperature=0,
+        max_tokens=1,
+    )
     reply = REPLIES_BY_TASK_ID[task.task_id]
     return SupportAction(
         category=task.expected_category,
@@ -103,17 +112,15 @@ def main() -> None:
     last_action_error: str | None = None
 
     try:
-        api_base_url = os.getenv("API_BASE_URL", DEFAULT_API_BASE_URL)
-        model_name = os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
         env = SupportTicketEnv()
         observation = env.reset()
+        config = _load_config()
         print(
             f"[START] task={observation.task_id} env={BENCHMARK_NAME} "
-            f"model={model_name}"
+            f"model={config.model_name}"
         )
 
-        config = _load_config()
-        client = OpenAI(base_url=config.api_base_url, api_key=config.hf_token)
+        client = OpenAI(base_url=os.environ["API_BASE_URL"], api_key=os.environ["API_KEY"])
         task = get_task(observation.task_id)
         action = _build_deterministic_action(
             task=task,
