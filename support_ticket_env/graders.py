@@ -20,6 +20,9 @@ GRADE_WEIGHTS: dict[str, float] = {
     "reply": 0.20,
 }
 
+MIN_TASK_SCORE = 0.01
+MAX_TASK_SCORE = 0.99
+
 INVALID_ACTION_PENALTY = 0.10
 REPETITIVE_ACTION_PENALTY = 0.05
 DESTRUCTIVE_ACTION_PENALTY = 0.20
@@ -136,19 +139,29 @@ def component_scores(task: SupportTask, action: SupportAction) -> dict[str, floa
     }
 
 
-def grade_action(task: SupportTask, action: SupportAction) -> float:
-    """Return a deterministic grade from 0.0 to 1.0 for one action."""
+def clamp_task_score(value: float) -> float:
+    """Clamp final task scores into the strict validator-safe range."""
 
-    return round(sum(component_scores(task, action).values()), 4)
+    return round(min(MAX_TASK_SCORE, max(MIN_TASK_SCORE, value)), 4)
+
+
+def grade_action(task: SupportTask, action: SupportAction) -> float:
+    """Return a deterministic grade strictly inside the open interval (0, 1)."""
+
+    raw_score = round(sum(component_scores(task, action).values()), 4)
+    return clamp_task_score(raw_score)
 
 
 __all__ = [
+    "MAX_TASK_SCORE",
+    "MIN_TASK_SCORE",
     "DESTRUCTIVE_ACTION_PENALTY",
     "DESTRUCTIVE_REPLY_PHRASES",
     "GRADE_WEIGHTS",
     "INVALID_ACTION_PENALTY",
     "REPETITIVE_ACTION_PENALTY",
     "build_action_signature",
+    "clamp_task_score",
     "component_scores",
     "grade_action",
     "has_destructive_reply",

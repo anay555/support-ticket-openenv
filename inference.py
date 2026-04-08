@@ -8,7 +8,7 @@ from typing import Final
 
 from openai import OpenAI
 
-from support_ticket_env.graders import normalize_text
+from support_ticket_env.graders import MAX_TASK_SCORE, normalize_text
 from support_ticket_env.env import SupportTicketEnv
 from support_ticket_env.models import SupportAction, SupportObservation, SupportTask
 from support_ticket_env.tasks import get_task
@@ -140,7 +140,7 @@ def main() -> None:
         )
 
         state = env.state()
-        success = done and state.cumulative_score >= 1.0
+        success = done and state.cumulative_score >= MAX_TASK_SCORE
     except Exception as exc:
         last_action_error = str(exc)
         success = False

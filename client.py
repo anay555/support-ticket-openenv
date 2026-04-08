@@ -206,6 +206,7 @@ def _parse_state(data: Any) -> SupportState:
         max_steps=int(data.get("max_steps", 0)),
         last_action=_parse_action(last_action),
         last_score=float(data.get("last_score", 0.0)),
+        raw_cumulative_score=float(data.get("raw_cumulative_score", 0.0)),
         cumulative_score=float(data.get("cumulative_score", 0.0)),
         last_reward=_parse_reward(last_reward),
         best_classification_score=float(data.get("best_classification_score", 0.0)),

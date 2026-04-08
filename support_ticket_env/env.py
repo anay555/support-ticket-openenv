@@ -11,6 +11,7 @@ from support_ticket_env.models import (
     SupportState,
     SupportTask,
 )
+from support_ticket_env.graders import MAX_TASK_SCORE
 from support_ticket_env.reward import calculate_incremental_reward
 from support_ticket_env.tasks import TASKS, get_task
 
@@ -69,6 +70,7 @@ class SupportTicketEnv:
 
         state.steps_taken += 1
         state.last_score = reward_result.reward.delta
+        state.raw_cumulative_score = reward_result.raw_cumulative_score
         state.cumulative_score = reward_result.reward.cumulative
         state.last_reward = reward_result.reward
         state.best_classification_score = max(
@@ -105,7 +107,8 @@ class SupportTicketEnv:
             state.notes = state.notes + reward_result.notes
 
         state.done = (
-            state.cumulative_score >= 1.0 or state.steps_taken >= state.max_steps
+            state.cumulative_score >= MAX_TASK_SCORE
+            or state.steps_taken >= state.max_steps
         )
 
         observation = self._build_observation()

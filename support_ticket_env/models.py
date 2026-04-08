@@ -117,7 +117,8 @@ class SupportState:
     max_steps: int = 3
     last_action: SupportAction | None = None
     last_score: float = 0.0
-    cumulative_score: float = 0.0
+    raw_cumulative_score: float = 0.0
+    cumulative_score: float = 0.01
     last_reward: SupportReward | None = None
     best_classification_score: float = 0.0
     best_priority_score: float = 0.0

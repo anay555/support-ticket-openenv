@@ -5,10 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from support_ticket_env.graders import (
+    MAX_TASK_SCORE,
+    MIN_TASK_SCORE,
     DESTRUCTIVE_ACTION_PENALTY,
     INVALID_ACTION_PENALTY,
     REPETITIVE_ACTION_PENALTY,
     build_action_signature,
+    clamp_task_score,
     component_scores,
     has_destructive_reply,
     is_valid_action,
@@ -22,6 +25,7 @@ class RewardComputation:
 
     reward: SupportReward
     component_scores: dict[str, float]
+    raw_cumulative_score: float
     action_signature: str | None
     valid_action: bool
     repetitive_action: bool
@@ -32,7 +36,7 @@ class RewardComputation:
 def _clamp_score(value: float) -> float:
     """Clamp a score to the supported range."""
 
-    return round(min(1.0, max(0.0, value)), 4)
+    return clamp_task_score(value)
 
 
 def calculate_incremental_reward(
@@ -94,7 +98,7 @@ def calculate_incremental_reward(
     if destructive_action:
         notes.append("destructive_action")
 
-    delta = round(
+    raw_delta = round(
         classification_reward
         + priority_reward
         + routing_reward
@@ -105,7 +109,13 @@ def calculate_incremental_reward(
         + destructive_penalty,
         4,
     )
-    cumulative = _clamp_score(state.cumulative_score + delta)
+    previous_cumulative = round(
+        min(MAX_TASK_SCORE, max(MIN_TASK_SCORE, state.cumulative_score)),
+        4,
+    )
+    raw_cumulative = round(state.raw_cumulative_score + raw_delta, 4)
+    cumulative = _clamp_score(raw_cumulative)
+    delta = round(cumulative - previous_cumulative, 4)
 
     reward = SupportReward(
         classification=classification_reward,
@@ -123,6 +133,7 @@ def calculate_incremental_reward(
     return RewardComputation(
         reward=reward,
         component_scores=current_scores,
+        raw_cumulative_score=raw_cumulative,
         action_signature=action_signature,
         valid_action=valid_action,
         repetitive_action=repetitive_action,
