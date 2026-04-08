@@ -1,0 +1,3 @@
+name: support_ticket_env
+description: Deterministic support ticket environment exposed through FastAPI.
+entrypoint: inference.py
