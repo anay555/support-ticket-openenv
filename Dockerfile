@@ -10,10 +10,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN useradd -m -u 1000 user
 WORKDIR $HOME/app
 
-COPY --chown=user:user . $HOME/app
+COPY . $HOME/app
+
+RUN rm -rf build dist *.egg-info && \
+    python -m pip install --upgrade pip && \
+    python -m pip install . && \
+    chown -R user:user $HOME/app
 
 USER user
-RUN pip install --upgrade pip && pip install --user .
 
 EXPOSE 7860
 
