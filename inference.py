@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
 from typing import Final
 
 from openai import OpenAI
@@ -13,7 +12,7 @@ from support_ticket_env.env import SupportTicketEnv
 from support_ticket_env.models import SupportAction, SupportObservation, SupportTask
 from support_ticket_env.tasks import get_task
 
-DEFAULT_MODEL_NAME: Final[str] = "meta-llama/Llama-3.1-8B-Instruct"
+MODEL_NAME = os.getenv("MODEL_NAME", "gpt-4.1-mini")
 BENCHMARK_NAME: Final[str] = "support_ticket_env"
 REPLIES_BY_TASK_ID: Final[dict[str, str]] = {
     "forgot_password": (
@@ -29,23 +28,6 @@ REPLIES_BY_TASK_ID: Final[dict[str, str]] = {
         "to unlock the account before the meeting."
     ),
 }
-
-
-@dataclass(slots=True, frozen=True)
-class RunnerConfig:
-    """Runtime settings for deterministic hackathon execution."""
-
-    model_name: str
-
-
-def _load_config() -> RunnerConfig:
-    """Load required runtime configuration from environment variables."""
-
-    model_name = os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME)
-
-    return RunnerConfig(
-        model_name=model_name,
-    )
 
 
 def _bool_str(value: bool) -> str:
@@ -114,19 +96,20 @@ def main() -> None:
     try:
         env = SupportTicketEnv()
         observation = env.reset()
-        config = _load_config()
         print(
             f"[START] task={observation.task_id} env={BENCHMARK_NAME} "
-            f"model={config.model_name}"
+            f"model={MODEL_NAME}"
         )
 
-        client = OpenAI(base_url=os.environ["API_BASE_URL"], api_key=os.environ["API_KEY"])
+        API_BASE_URL = os.environ["API_BASE_URL"]
+        API_KEY = os.environ["API_KEY"]
+        client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
         task = get_task(observation.task_id)
         action = _build_deterministic_action(
             task=task,
             observation=observation,
             client=client,
-            model_name=config.model_name,
+            model_name=MODEL_NAME,
         )
         action_str = _format_action(action)
 
