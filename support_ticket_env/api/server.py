@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.encoders import jsonable_encoder
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from support_ticket_env.env import SupportTicketEnv
@@ -107,6 +108,12 @@ def create_app() -> FastAPI:
             "health_url": "/health",
             "tasks_url": "/tasks",
         }
+
+    @app.get("/web", include_in_schema=False)
+    def web() -> RedirectResponse:
+        """Redirect Hugging Face web probes to the interactive API docs."""
+
+        return RedirectResponse(url="/docs", status_code=307)
 
     @app.get("/health", response_model=HealthResponse, tags=["meta"])
     def health() -> HealthResponse:
