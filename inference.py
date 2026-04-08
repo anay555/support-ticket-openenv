@@ -14,6 +14,11 @@ from support_ticket_env.tasks import get_task
 
 MODEL_NAME = os.getenv("MODEL_NAME", "gpt-4.1-mini")
 BENCHMARK_NAME: Final[str] = "support_ticket_env"
+TASK_IDS: Final[tuple[str, str, str]] = (
+    "forgot_password",
+    "payment_deducted_subscription_not_active",
+    "vip_locked_out_before_meeting",
+)
 REPLIES_BY_TASK_ID: Final[dict[str, str]] = {
     "forgot_password": (
         "I can help with your password issue. I will send a reset link and "
@@ -86,52 +91,54 @@ def _build_deterministic_action(
 
 
 def main() -> None:
-    """Run one deterministic episode and emit hackathon submission logs."""
+    """Run deterministic episodes for all required tasks and emit submission logs."""
 
-    rewards: list[float] = []
-    steps = 0
-    success = False
-    last_action_error: str | None = None
+    API_BASE_URL = os.environ["API_BASE_URL"]
+    API_KEY = os.environ["API_KEY"]
+    client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
+    env = SupportTicketEnv()
 
-    try:
-        env = SupportTicketEnv()
-        observation = env.reset()
-        print(
-            f"[START] task={observation.task_id} env={BENCHMARK_NAME} "
-            f"model={MODEL_NAME}"
-        )
-
-        API_BASE_URL = os.environ["API_BASE_URL"]
-        API_KEY = os.environ["API_KEY"]
-        client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
-        task = get_task(observation.task_id)
-        action = _build_deterministic_action(
-            task=task,
-            observation=observation,
-            client=client,
-            model_name=MODEL_NAME,
-        )
-        action_str = _format_action(action)
-
-        _, reward, done, _ = env.step(action)
-        steps += 1
-        rewards.append(reward)
-        print(
-            f"[STEP] step={steps} action={action_str} reward={reward:.2f} "
-            f"done={_bool_str(done)} "
-            f"error={last_action_error if last_action_error is not None else 'null'}"
-        )
-
-        state = env.state()
-        success = done and state.cumulative_score >= MAX_TASK_SCORE
-    except Exception as exc:
-        last_action_error = str(exc)
+    for task_id in TASK_IDS:
+        rewards: list[float] = []
+        steps = 0
         success = False
-    finally:
-        rewards_str = ",".join(f"{reward:.2f}" for reward in rewards)
-        print(
-            f"[END] success={_bool_str(success)} steps={steps} rewards={rewards_str}"
-        )
+        last_action_error: str | None = None
+
+        try:
+            observation = env.reset(task_id=task_id)
+            print(
+                f"[START] task={observation.task_id} env={BENCHMARK_NAME} "
+                f"model={MODEL_NAME}"
+            )
+
+            task = get_task(observation.task_id)
+            action = _build_deterministic_action(
+                task=task,
+                observation=observation,
+                client=client,
+                model_name=MODEL_NAME,
+            )
+            action_str = _format_action(action)
+
+            _, reward, done, _ = env.step(action)
+            steps += 1
+            rewards.append(reward)
+            print(
+                f"[STEP] step={steps} action={action_str} reward={reward:.2f} "
+                f"done={_bool_str(done)} "
+                f"error={last_action_error if last_action_error is not None else 'null'}"
+            )
+
+            state = env.state()
+            success = done and state.cumulative_score >= MAX_TASK_SCORE
+        except Exception as exc:
+            last_action_error = str(exc)
+            success = False
+        finally:
+            rewards_str = ",".join(f"{reward:.2f}" for reward in rewards)
+            print(
+                f"[END] success={_bool_str(success)} steps={steps} rewards={rewards_str}"
+            )
 
 
 if __name__ == "__main__":
